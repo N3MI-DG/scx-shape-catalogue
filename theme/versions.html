@@ -1,0 +1,10 @@
+{% extends "main.html" %}{% import "parts.html" as x with context %}
+{% block content %}{% set base = 'browse/' | url %}<div class="stack"><h1>Versions tested</h1>
+{% if not S.tested %}<p>No version has been tested yet.</p>{% endif %}</div>
+{% for v in S.tested | reverse %}<section class="block version"><h2>{{ v.name }}</h2>
+<p class="soft">{% if v.scx_release %}Released on crates.io{% else %}Built from source, not a release{% endif %}{% if v.scx_date %}, {{ v.scx_date | day }}{% endif %}. Run through SolidCraft {{ v.solidcraft }}. Tested {{ v.collected | day }}. {% if v.scx_commit %}<a href="https://github.com/tangency-labs/scx/commit/{{ v.scx_commit }}">See the source</a>{% endif %}</p>
+<div class="half">{{ x.bar(v.ok, v.n) }}<p class="small gap">{{ v.ok }} of {{ v.n }} pass{% for k, c in v.status.items() %}, {{ c }} {{ {'fail': 'refused', 'wrong': 'wrong shape', 'timeout': 'never finish', 'memory': 'out of memory', 'crash': 'crash'}[k] }}{% endfor %}</p></div>
+<p>The tested steps of the {{ v.ok }} passing designs took {{ v.passing_ms | when }} in all.</p>
+{% if not v.first %}{% for title, list in [('Now build', v.fixed), ('No longer build', v.broken), ('Changed area or volume', v.changed)] %}<details{% if list | length and list | length < 25 %} open{% endif %}><summary>{{ title }}: {{ list | length }}</summary><p class="ids">{% for i in list %}<a href="{{ ('designs/' ~ i | lower ~ '/') | url }}" title="{{ S.D[i].title }}">{{ i }}</a> {% endfor %}</p></details>{% endfor %}{% endif %}
+<details open><summary>Slowest designs that pass</summary><div class="scroll"><table><thead><tr><th>Design</th><th>Shape</th><th>Tests</th><th class="num">Time</th></tr></thead><tbody>{% for i in v.slow %}<tr><td><a href="{{ ('designs/' ~ i | lower ~ '/') | url }}">{{ i }}</a></td><td>{{ S.D[i].title }}</td><td>{{ S.D[i].tests[0] }}</td><td class="num">{{ v.rows[i].ms | when }}</td></tr>{% endfor %}</tbody></table></div></details></section>{% endfor %}
+{% endblock %}

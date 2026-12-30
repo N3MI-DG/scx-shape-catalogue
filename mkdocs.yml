@@ -1,0 +1,23 @@
+site_name: scx shape catalogue
+site_description: CAD designs that each test one feature on one kind of shape, built with every version of the scx kernel.
+# On GitHub the workflow fills these in by itself. Set them only to build with working file links elsewhere.
+# repo_url: https://github.com/OWNER/REPO
+# site_url: https://OWNER.github.io/REPO/
+theme:
+  name: null
+  custom_dir: theme
+hooks:
+  - scripts/site_pages.py
+plugins: []
+nav:
+  - Overview: index.md
+  - Designs: browse.md
+  - Highlights: highlights.md
+  - Versions: versions.md
+  - About: about.md
+validation:
+  nav:
+    omitted_files: ignore
+watch:
+  - data
+  - theme

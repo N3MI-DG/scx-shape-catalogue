@@ -1,0 +1,32 @@
+{% extends "main.html" %}{% import "parts.html" as x with context %}
+{% macro link(i) %}<a href="{{ ('designs/' ~ i | lower ~ '/') | url }}">{{ i }}</a>{% endmacro %}
+{% macro chart(id, title, note) %}{% if id in S.progress.charts %}<figure class="chart" data-chart='{{ S.progress.charts[id] | tojson }}'><h3>{{ title }}</h3><p class="small soft">{{ note }}</p><div class="plot"></div></figure>{% endif %}{% endmacro %}
+{% macro times(list, title) %}{% if list %}<div><h3>{{ title }}</h3><div class="scroll"><table><thead><tr><th>Design</th><th>Tests</th><th class="num">Before</th><th class="num">Now</th></tr></thead><tbody>{% for i, a, b in list %}<tr><td>{{ link(i) }}</td><td>{{ S.D[i].tests[0] }}</td><td class="num">{{ a | when }}</td><td class="num">{{ b | when }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}{% endmacro %}
+{% block content %}{% set base = 'browse/' | url %}{% set P = S.progress %}{% set h = P.now %}
+{% if not h %}<div class="stack"><h1>Highlights</h1><p>No version has been tested yet.</p></div>{% else %}
+<div class="stack"><h1>Highlights</h1><p>{% if h.before %}What moved from {{ h.before_name }} to <b>{{ h.name }}</b>, and how each version did.{% else %}<b>{{ h.name }}</b> is the first version tested. From the next one on, this page shows what moved: designs gained and lost, time saved and lost, and charts of the progress.{% endif %}</p></div>
+<section class="block"><h2>{{ h.name }}</h2><div class="nums">
+<a href="{{ base }}?result=pass"><b>{{ h.ok | thousands }}</b> of {{ h.n | thousands }} designs build</a>
+{% if h.before %}<a href="{{ base }}?change=fixed"><b>{{ h.fixed | length }}</b> now build, and did not before</a>
+<a href="{{ base }}?change=broken"><b>{{ h.broken | length }}</b> no longer build</a>
+{% if h.speed %}<a href="{{ base }}?change=faster"><b>{{ h.speed.saved | when if h.speed.saved else '0 s' }}</b> faster over {{ h.speed.faster | length | thousands }} design{{ '' if h.speed.faster | length == 1 else 's' }}</a>
+<a href="{{ base }}?change=slower"><b>{{ h.speed.lost | when if h.speed.lost else '0 s' }}</b> slower over {{ h.speed.slower | length | thousands }} design{{ '' if h.speed.slower | length == 1 else 's' }}</a>{% endif %}
+<a href="{{ base }}?change=shape"><b>{{ h.changed | length }}</b> changed area or volume</a>{% else %}
+<a href="{{ base }}?result=fail"><b>{{ h.refused | thousands }}</b> are refused with an error</a>{% endif %}
+<a href="{{ base }}?result=timeout"><b>{{ h.endless }}</b> never finish</a>
+{% if not h.before %}<div><b>{{ h.total | when }}</b> to build all that pass</div>{% endif %}
+<div><b>{{ h.typical | when }}</b> for a typical design, the middle one</div></div>
+{% if h.speed %}<p class="gap">{% set r = h.speed.ratio %}{% if r and (r < 0.98 or r > 1.02) %}A typical design takes {{ ((1 - r) | abs * 100) | round | int }} % {{ 'less' if r < 1 else 'more' }} time than before.{% else %}A typical design takes about as long as before.{% endif %} {{ h.speed.same | thousands }} designs take the same time, give or take 10 %.</p>{% endif %}</section>
+{% if P.charts %}<section class="block"><h2>Progress</h2><div class="charts">
+{{ chart('ok', 'Designs that build', 'Out of ' ~ h.n | thousands ~ ' in the newest version. The scale does not start at 0.') }}
+{{ chart('flow', 'Designs gained and lost', 'Compared with the version before.') }}
+{{ chart('speed', 'Seconds saved and lost', 'Over the designs that both versions build, compared with the version before.') }}
+{{ chart('work', 'Time for the same work', 'Over the ' ~ P.work | thousands ~ ' designs that every version builds.') }}</div></section>{% endif %}
+{% if h.speed and (h.speed.top_faster or h.speed.top_slower) %}<section class="block"><h2>Largest changes in time</h2><div class="pair">{{ times(h.speed.top_faster, 'Faster') }}{{ times(h.speed.top_slower, 'Slower') }}</div></section>{% endif %}
+<section class="block"><h2>Every version</h2><div class="scroll"><table class="wide"><thead><tr><th>Version</th><th class="num">Build</th><th class="num">Now build</th><th class="num">No longer</th><th class="num">Refused</th><th class="num">Never finish</th><th class="num">Other failures</th><th class="num">Shape changed</th><th class="num">Time saved</th><th class="num">Time lost</th></tr></thead><tbody>
+{% for v in P.H | reverse %}<tr><td>{{ v.name }}</td><td class="num">{{ v.ok | thousands }} of {{ v.n | thousands }}</td><td class="num">{{ v.fixed | length if v.before else '' }}</td><td class="num">{{ v.broken | length if v.before else '' }}</td><td class="num">{{ v.refused }}</td><td class="num">{{ v.endless }}</td><td class="num">{{ v.other }}</td><td class="num">{{ v.changed | length if v.before else '' }}</td><td class="num">{% if v.speed %}{{ v.speed.saved | when if v.speed.saved else '0 s' }}<br><span class="small soft">{{ v.speed.faster | length }} designs</span>{% endif %}</td><td class="num">{% if v.speed %}{{ v.speed.lost | when if v.speed.lost else '0 s' }}<br><span class="small soft">{{ v.speed.slower | length }} designs</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% if P.H | length > 1 %}<p class="gap">{{ P.always | thousands }} designs build in every version, {{ P.never | thousands }} in none so far, and {{ P.wavering | thousands }} {{ 'has' if P.wavering == 1 else 'have' }} changed more than once.</p>{% endif %}</section>
+<section class="block"><h2>By feature</h2><p class="small soft">Share of the designs with that feature that build{{ ', newest version last' if P.H | length > 1 }}.</p><div class="scroll"><table class="grid"><thead><tr><th>Feature</th><th class="num">Designs</th>{% for n in P.short[-10:] %}<th class="num">{{ n }}</th>{% endfor %}</tr></thead><tbody>
+{% for f, cells in P.grid %}<tr><td><a href="{{ base }}?feature={{ f | q }}">{{ f }}</a></td><td class="num">{{ cells[-1][1] }}</td>{% for ok, n, share in cells[-10:] %}{% if share is none %}<td></td>{% else %}<td class="num heat h{{ [0, (share - 50) // 10] | max if share < 100 else 5 }}" title="{{ ok }} of {{ n }}">{{ share }} %</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody></table></div></section>{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ 'js/charts.js' | url }}"></script>{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "main.html" %}{% import "parts.html" as x with context %}
+{% block content %}{% set base = 'browse/' | url %}
+<section class="top"><div><h1>scx shape catalogue</h1>
+<p>{{ S.ids | length | thousands }} CAD designs, each testing a feature on one kind of shape, built with every version of the scx kernel.</p>
+{% if latest %}<div>{{ x.bar(latest.ok, latest.n) }}<p class="small gap"><b>{{ latest.name }}</b>: {{ latest.ok }} pass, {{ latest.n - latest.ok }} fail</p></div>{% endif %}
+<form action="{{ base }}"><label for="find">Find a design</label><div class="row"><input id="find" name="q" type="search" placeholder="C1420, torus, chord"><button class="pri">Search</button></div></form>
+<div class="row"><a class="btn" href="{{ base }}?result=fail">Designs that fail</a><a class="btn" href="{{ base }}">All designs</a></div></div>
+{% if 'C0275' in S.P %}<img class="hero" src="{{ 'img/designs/C0275.webp' | url }}" width="1200" height="900" alt="A ball with a slot across it: the slot's walls in orange, the fillets around it in blue">{% endif %}</section>
+{% if latest and not latest.first %}<section class="block"><h2>Since the version before</h2><div class="nums">
+<a href="{{ base }}?change=fixed"><b>{{ latest.fixed | length }}</b> now build</a><a href="{{ base }}?change=broken"><b>{{ latest.broken | length }}</b> no longer build</a><a href="{{ base }}?change=shape"><b>{{ latest.changed | length }}</b> changed area or volume</a></div><p class="gap"><a href="{{ 'highlights/' | url }}">Highlights: time gained and lost, and progress over all versions</a></p></section>{% endif %}
+<section class="block"><h2>By feature</h2>{{ x.groups(S.features, 'feature', base) }}</section>
+<section class="block"><h2>By shape</h2>{{ x.groups(S.shapes, 'shape', base) }}</section>
+{% endblock %}

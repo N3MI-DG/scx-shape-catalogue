@@ -1,0 +1,41 @@
+---
+title: About
+---
+# About the catalogue
+
+Each design is a small CAD part with one feature, or a short chain of features, applied where its shapes meet: a fillet on the edge between a ring and a plate, or a shell of a twisted column. Every design is built from nothing with each version of [scx](https://github.com/tangency-labs/scx), the kernel under test, through SolidCraft.
+
+## What the results mean
+
+- **Pass**: every step was built, the result is a closed solid, and SolidCraft's own check found no fault in it.
+- **Fail**: a step was refused. The error text is shown as the program gave it.
+- **Fail: wrong shape**: it reports success, but the shape is wrong. This is only checked where the right answer is known: the result must be a closed solid, and taking a fillet away again must give back the volume from before it.
+- **Fail: never finishes**: stopped after the time limit.
+
+A pass does not prove that the shape is exactly right. Area and volume are recorded so that a change between versions shows up.
+
+## Time
+
+The time is for the tested steps only, not for the plain shapes under them. For a failure it is the time until the program gave up. The page of a design has the time of every step.
+
+Designs that build in under 3 seconds are built three times, and the middle time is kept.
+
+On the [highlights page](highlights.md) a design counts as faster or slower when its time moved by more than 10 % and more than 5 milliseconds, and only if both versions build it. Smaller differences are normal from one run to the next.
+
+## Changed area or volume
+
+Two versions that both build a design should give the same shape. If its area or volume differs by more than 0.001 % from the last version that built it, the design is marked **Shape changed**. A design that starts or stops building is not marked, because its shape is expected to change.
+
+For a failed design, the area and volume are those of the part without the failed step.
+
+## Pictures
+
+A design that builds is shown finished, with what the tested feature made in orange. One that fails is shown just before the failing step, with the picked edges or faces in orange. Earlier fillets and chamfers are blue.
+
+Pictures are only drawn again when a design starts or stops passing, or when its volume changes. If it stopped passing, or its volume changed, the page shows the pictures from before and after side by side, each marked with its result and version.
+
+## Files
+
+The `.sc` files hold the design only, without saved results, so SolidCraft builds them afresh when it opens them. Every feature is switched on, so a design that never finishes keeps SolidCraft busy when you open it: its page says so.
+
+They are in folders of 500 that have no meaning. What a design is and tests is in `data/designs.json`, and each version's results are in `data/results`. The README says how to test another version.

@@ -1,0 +1,50 @@
+<!DOCTYPE html><meta charset=utf-8><body><script src="three.min.js"></script><script>
+const Q=new URLSearchParams(location.search),W=1200,H=900,SEL=0xff4d00,BL=0x4f86ff;const K=c=>new THREE.Color(c).convertSRGBToLinear();
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.outputEncoding=THREE.sRGBEncoding;
+const say=(n,b)=>fetch('/save?n='+encodeURIComponent(n),{method:'POST',body:b});
+const V=(a)=>new THREE.Vector3(...a);
+function tubes(o,ids,r,mat){const g=new THREE.CylinderGeometry(1,1,1,8,1),s=new THREE.SphereGeometry(1,8,6),a=new THREE.InstancedMesh(g,mat,ids.length),b=new THREE.InstancedMesh(s,mat,ids.length),m=new THREE.Matrix4,q=new THREE.Quaternion,up=new THREE.Vector3(0,1,0);
+ ids.forEach((i,k)=>{const p=V(o.p[o.s[i][0]]),e=V(o.p[o.s[i][1]]),d=e.clone().sub(p),L=d.length()||1e-6;q.setFromUnitVectors(up,d.divideScalar(L));a.setMatrixAt(k,m.compose(p.clone().add(e).multiplyScalar(.5),q,new THREE.Vector3(r,L,r)));b.setMatrixAt(k,m.compose(p,q,new THREE.Vector3(r,r,r)))});const G=new THREE.Group;a.frustumCulled=b.frustumCulled=false;G.add(a,b);return G}
+function geo(o,f){const m=new Map,p=[],t=f.t.map(v=>{let k=m.get(v);if(k===undefined){m.set(v,k=p.length/3);p.push(...o.p[v])}return k});const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(t);g.computeVertexNormals();return g}
+function camera(d,c,half){const cam=new THREE.OrthographicCamera(-half*W/H,half*W/H,half,-half,.1,2000);cam.up.set(0,0,1);if(Math.abs(d.z)>.99)cam.up.set(0,1,0);cam.position.copy(c).addScaledVector(d,700);cam.lookAt(c);cam.updateMatrixWorld();return cam}
+function fit(o,d){const cam=camera(d,new THREE.Vector3,1),i=cam.matrixWorldInverse;let a=[1e9,1e9],b=[-1e9,-1e9];for(const q of o.p){const v=V(q).applyMatrix4(i);a=[Math.min(a[0],v.x),Math.min(a[1],v.y)];b=[Math.max(b[0],v.x),Math.max(b[1],v.y)]}
+ const x=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0),y=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,1),c=x.multiplyScalar((a[0]+b[0])/2).add(y.multiplyScalar((a[1]+b[1])/2));return[c,Math.max((b[1]-a[1])/2,(b[0]-a[0])/2*H/W)*1.1]}
+const dirs=[];for(const[e,w]of[[32,1],[55,.9],[12,.9],[-28,.72],[89.5,.45]])for(let a=0;a<360;a+=e>80?360:30){const A=(a-45)*Math.PI/180,E=e*Math.PI/180;dirs.push([new THREE.Vector3(Math.cos(E)*Math.cos(A),Math.cos(E)*Math.sin(A),Math.sin(E)),w*(a==0?1.12:a==30||a==330?1.04:1)])}
+const TW=200,TH=150,rt=new THREE.WebGLRenderTarget(TW,TH),buf=new Uint8Array(TW*TH*4);
+function count(sc,cam){R.setRenderTarget(rt);R.setClearColor(0,1);R.clear();R.render(sc,cam);R.readRenderTargetPixels(rt,0,0,TW,TH,buf);R.setRenderTarget(null);let n=0;for(let i=0;i<buf.length;i+=4)if(buf[i]>100)n++;return n}
+async function shot(name,sc,cam){const S=1.6;R.setPixelRatio(1);R.setSize(W*S,H*S);R.setClearColor(0xeef0f3,1);R.render(sc,cam);const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(R.domElement,0,0,W,H);
+ await new Promise(r=>c.toBlob(async b=>{await say(name,b);r()},'image/webp',.86))}
+function light(sc,cam){sc.add(new THREE.AmbientLight(0xffffff,.45));const l=new THREE.DirectionalLight(0xffffff,.62);l.position.copy(new THREE.Vector3(-.45,.75,.9).applyQuaternion(cam.quaternion));sc.add(l)}
+function scene(o,G,half,cam,opt){const sc=new THREE.Scene;light(sc,cam);const px=half/450,sf=new Set(o.sf),bl=new Set(o.blend||[]),x=opt.xray;
+ G.forEach((g,i)=>{const s=sf.has(i),c=s?SEL:o.showBlend&&bl.has(i)?BL:o.whole?0xffb48a:0xd3d8df;const m=new THREE.MeshLambertMaterial({color:K(c),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:s?0:1,polygonOffsetUnits:s?0:1});if(x&&!s){m.transparent=true;m.opacity=.2;m.depthWrite=false}const h=new THREE.Mesh(g,m);sc.add(h);
+  if(s&&!x&&!opt.nohid){const k=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:K(SEL),transparent:true,opacity:.16,depthTest:false,depthWrite:false,side:THREE.DoubleSide}));k.renderOrder=5;sc.add(k)}});
+ const all=o.s.map((_,i)=>i),se=new Set(o.se);sc.add(tubes(o,all.filter(i=>!se.has(i)),px*1.1,new THREE.MeshBasicMaterial({color:K(0x2a2f38),transparent:x,opacity:x?.55:1})));
+ if(o.se.length){const h=tubes(o,o.se,px*2.6,new THREE.MeshBasicMaterial({color:K(SEL),transparent:true,opacity:.28,depthTest:false,depthWrite:false}));h.children.forEach(c=>c.renderOrder=6);sc.add(h);const v=tubes(o,o.se,px*4,new THREE.MeshBasicMaterial({color:K(SEL)}));sc.add(v)}
+ if(opt.plane){const n=opt.plane,L=o.diag*.42,m=new THREE.Mesh(new THREE.PlaneGeometry(2*L,2*L),new THREE.MeshBasicMaterial({color:K(0x7a4dff),transparent:true,opacity:.17,side:THREE.DoubleSide,depthWrite:false}));m.position.copy(opt.mid).setComponent(n,0);if(n==0)m.rotation.y=Math.PI/2;else m.rotation.x=Math.PI/2;sc.add(m)}
+ if(o.poly&&o.poly.length){const q={p:o.poly,s:o.poly.map((_,i)=>[i,(i+1)%o.poly.length])},u=q.s.map((_,i)=>i);sc.add(tubes(q,u,px*3,new THREE.MeshBasicMaterial({color:0x111111})));const w=tubes(q,u,px*2,new THREE.MeshBasicMaterial({color:0x111111,transparent:true,opacity:.35,depthTest:false}));w.children.forEach(c=>c.renderOrder=7);sc.add(w)}
+ if(opt.pt){const g=new THREE.RingGeometry(px*24,px*30,48),m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x111111,depthTest:false,transparent:true}));m.position.copy(opt.pt);m.quaternion.copy(cam.quaternion);m.renderOrder=9;sc.add(m)}
+ return sc}
+function mask(o,G,half,depth){const po=o.poly&&o.poly.length;const sc=new THREE.Scene,sf=new Set(po?[]:o.sf);if(po){const q={p:o.poly,s:o.poly.map((_,i)=>[i,(i+1)%o.poly.length])};sc.add(tubes(q,q.s.map((_,i)=>i),half/60,new THREE.MeshBasicMaterial({color:0xff0000})))}G.forEach((g,i)=>{if(!depth&&!sf.has(i))return;sc.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:sf.has(i)?0xff0000:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})))});if(o.se.length)sc.add(tubes(o,o.se,half/75,new THREE.MeshBasicMaterial({color:0xff0000})));return sc}
+async function one(c){const o=await(await fetch(c+'.json')).json(),G=o.f.map(f=>geo(o,f)),info={case:c};
+ let lo=V(o.p[0]).clone(),hi=lo.clone();for(const q of o.p){lo.min(V(q));hi.max(V(q))}const mid=lo.clone().add(hi).multiplyScalar(.5);
+ o.showBlend=o.blend.length>0;info.blue=o.showBlend;
+ let best=dirs[0][0],vis=1;const po=o.poly&&o.poly.length,any=o.se.length||o.sf.length||po;
+ if(any){const h0=o.diag/2,A=mask(o,G,h0,true),B=mask(o,G,h0,false);let b=-1;for(const[d,w]of dirs){const[cc,h]=fit(o,d),cam=camera(d,cc,h),n=count(A,cam),t=count(B,cam)||1,s=n*w;if(s>b){b=s;best=d;vis=n/t}}}
+ info.visible=+vis.toFixed(2);const xray=any&&vis<.22;info.xray=xray;
+ const m=[...(o.err||'').matchAll(/\((-?\d+\.\d+), (-?\d+\.\d+), (-?\d+\.\d+)\)/g)].map(q=>V(q.slice(1).map(Number)));let pt=null;
+ if(m.length&&o.type!='mirror'){const p=m[0];let d=1e9;for(const s of o.s){d=Math.min(d,V(o.p[s[0]]).distanceTo(p))}if(d<o.diag*.05)pt=p}if(o.mark)pt=V(o.mark);
+ const pl=undefined,opt={xray,mid,pt,plane:null};
+ const mk=(op)=>{const[cc,h]=fit(o,best),cam=camera(best,cc,h);const sc=scene(o,G,h,cam,op);if(pl!==undefined&&pl<2){op.plane=pl;const L=o.diag*.42,ms=new THREE.Mesh(new THREE.PlaneGeometry(2*L,2*L),new THREE.MeshBasicMaterial({color:K(0x7a4dff),transparent:true,opacity:.2,side:THREE.DoubleSide,depthWrite:false}));ms.position.copy(mid);ms.position.setComponent(pl,0);if(pl==0)ms.rotation.y=Math.PI/2;else ms.rotation.x=Math.PI/2;sc.add(ms)}return[sc,cam]};
+ {const[sc,cam]=mk({...opt});await shot(c+'.webp',sc,cam)}
+ if(o.after){const a={...o.after,se:[],sf:[],blend:[],diag:o.diag};const g=a.f.map(f=>geo(a,f)),[cc,h]=fit(o,best),cam=camera(best,cc,h);await shot(c+'-b.webp',scene(a,g,h,cam,{}),cam);info.b='after'}
+ else if(o.kind=='input'&&(o.blend.length||o.type=='shell')||o.whole){const u=(o.blend||[]).length?{...o,sf:o.blend,se:[]}:{...o,sf:o.f.map((_,i)=>i).filter(i=>!o.sf.includes(i)),se:[]};const A=mask(u,G,1,true);let b=-1,bd;for(const[d,w]of dirs){const[cc,h]=fit(o,d),n=count(A,camera(d,cc,h))*w*(d.dot(best)>.9?.55:1);if(n>b){b=n;bd=d}}const[cc,h]=fit(o,bd),cam=camera(bd,cc,h);await shot(c+'-b.webp',scene(o,G,h,cam,{pt,nohid:true}),cam);info.b=(o.blend||[]).length?'blend':'other'}
+ else if(any){ // close-up
+  let T=[];if(po)T=o.poly.map(V);else if(o.se.length)T=o.se.map(i=>V(o.p[o.s[i][0]]).add(V(o.p[o.s[i][1]])).multiplyScalar(.5));else for(const i of o.sf){const t=o.f[i].t;for(let k=0;k<t.length;k+=3)T.push(V(o.p[t[k]]).add(V(o.p[t[k+1]])).add(V(o.p[t[k+2]])).divideScalar(3))}
+  const bx=new THREE.Box3().setFromPoints(T),ext=bx.getSize(new THREE.Vector3).length(),half=Math.min(o.diag*.17,Math.max(o.diag*.06,ext*.3));
+  const st=Math.max(1,Math.floor(T.length/14)),cand=pt?[pt]:T.filter((_,i)=>i%st==0);const A=mask(o,G,half,true);let b=-1,bt,bd;const M=G.map(g=>new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide})));const rc=new THREE.Raycaster;
+  const near=dirs.filter(([d])=>pt||d.dot(best)>.6),big=o.f.reduce((a,f)=>a+f.t.length,0)>150000;
+  for(const t of cand)for(const[d,w]of near){const n=count(A,camera(d,t,half));let s=n*w;if(s<=b)continue;if(!big||pt){rc.set(t.clone().addScaledVector(d,.02*half+.02),d);if(rc.intersectObjects(M).length)s*=.35}if(s>b){b=s;bt=t;bd=d}}
+  const cam=camera(bd,bt,half);await shot(c+'-b.webp',scene(o,G,half,cam,opt),cam);info.b=pt?'point':'close'}
+ G.forEach(g=>g.dispose());info.pt=!!pt;await say(c+'.json',JSON.stringify(info))}
+(async()=>{{const g=R.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');await say('gpu.txt',e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'?')}for(const c of Q.get('c').split(',')){try{await one(c)}catch(e){await say(c+'.err',String(e.stack))}}await say('done','x')})()
+</script>

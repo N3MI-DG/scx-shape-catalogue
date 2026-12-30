@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>{% if page and not page.is_homepage %}{{ page.title }} · {% endif %}{{ config.site_name }}</title>
+<meta name="description" content="{{ (page.meta.description if page else none) or config.site_description | e }}">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+{% if page and page.canonical_url %}<link rel="canonical" href="{{ page.canonical_url }}">{% endif %}
+<link rel="icon" href="{{ 'img/icon.svg' | url }}">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap">
+<link rel="stylesheet" href="{{ 'css/site.css' | url }}">
+</head><body>
+<a class="skip" href="#app">Skip to the page</a>
+<header><div class="in"><nav aria-label="Site">{% for n in nav %}<a href="{{ n.url | url }}"{% if n.active or (n.title == 'Designs' and i is defined) %} aria-current="page"{% endif %}>{{ n.title }}</a>{% endfor %}{% if repo %}<a href="{{ repo }}">GitHub</a>{% endif %}</nav>
+{% if latest %}<span id="prog"><span class="w">Newest: </span>{{ latest.name }}</span>{% endif %}</div></header>
+<main class="in" id="app">{% block content %}<article class="text">{{ page.content }}</article>{% endblock %}</main>
+{% block scripts %}{% endblock %}
+</body></html>
