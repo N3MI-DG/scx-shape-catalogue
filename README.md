@@ -51,7 +51,7 @@ The steps can also be run alone:
 ## Look at the site on your own computer
 
 ```
-.venv/bin/mkdocs serve
+scripts/preview.sh
 ```
 
 ## Publish it

@@ -19,5 +19,5 @@ for ((i = 1; i < $#; i++)); do [[ "${!i}" != --cli ]] || { j=$((i + 1)); cli=(--
 .venv/bin/python scripts/pictures.py "${cli[@]}" || echo "Some pictures could not be drawn: see above. The site works without them."
 .venv/bin/mkdocs build -q -d site
 echo
-echo "Done. Look at it:  .venv/bin/mkdocs serve"
+echo "Done. Look at it:  scripts/preview.sh"
 echo "Publish it:        git add -A && git commit -m 'Results for a new scx version' && git push"
