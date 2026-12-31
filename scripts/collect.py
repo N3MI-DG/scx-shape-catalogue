@@ -13,6 +13,10 @@ where it was. Nothing is drawn here: run pictures.py afterwards (or update.sh fo
 
 Times are the program's own for each step. A design that builds in under 3 s is built three times and the middle
 time kept. Leave the computer alone while it runs.
+
+A design stores each picked edge or face twice: by the name that the program it was saved with gave it, and by a point
+on it. The designs were saved with scx, and solidcore names some edges and faces differently. When a pick cannot be
+found by its name, the design is built again with the points only, and marked "by_point" in the results.
 """
 import argparse, datetime, json, mmap, os, shutil, statistics, subprocess, sys, tempfile, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -148,13 +152,44 @@ def build_in(cli, file, own, limit):
     return j, None
 
 
+LOST = "no longer exists as it was picked"
+
+
+def by_point(o):
+    """Take away the names of the picked edges and faces wherever a point is stored for each: how many picks that changed."""
+    n = 0
+    if isinstance(o, dict):
+        for points, names in (("edges", ("edge_names", "edge_refs")), ("faces", ("face_names",))):
+            for k in names:
+                if o.get(points) and isinstance(o.get(k), list) and len(o[k]) == len(o[points]):
+                    del o[k]
+                    n += 1
+    for v in o.values() if isinstance(o, dict) else o if isinstance(o, list) else ():
+        n += by_point(v)
+    return n
+
+
 def one(cli, d, home):
-    j, bad = build(cli, ROOT / d["file"], home)
+    r = measure(cli, d, ROOT / d["file"], home)
+    if LOST in r.get("error", ""):
+        doc = document(ROOT / d["file"])
+        if by_point(doc["features"]):
+            with tempfile.NamedTemporaryFile(suffix=".sc", dir=home) as t:
+                write_design(t.name, doc)
+                again = measure(cli, d, Path(t.name), home)
+            if LOST not in again.get("error", ""):
+                return dict(again, by_point=True)
+    return r
+
+
+def measure(cli, d, file, home):
+    """Build the design from this file, as often as its time needs, and say what came of it."""
+    j, bad = build(cli, file, home)
     if bad:
         return dict(status=bad[0], error=bad[1], ms=bad[2] * 1000, total=bad[2] * 1000)
     runs = [j]
     while len(runs) < 3 and sum(f["ms"] or 0 for f in j["timeline"]) < 3000:
-        k, bad = build(cli, ROOT / d["file"], home)
+        k, bad = build(cli, file, home)
         if bad:
             return dict(status=bad[0], error=bad[1] + " (it did finish on another try)", ms=bad[2] * 1000, total=bad[2] * 1000)
         runs.append(k)
@@ -166,7 +201,7 @@ def one(cli, d, home):
     warn = [f["warning"] for f in j["timeline"] if f["warning"]]
     if warn:
         r["warning"] = "; ".join(warn)
-    skipped = unread(ROOT / d["file"], j)
+    skipped = unread(file, j)
     if skipped:
         r["unread"] = skipped
     if errors:
@@ -174,7 +209,7 @@ def one(cli, d, home):
     elif any(not b.get("closed") for b in j["bodies"]) or not j["bodies"]:
         r.update(status="wrong", error="It reports success, but the result is not a closed solid.")
     elif d.get("undo"):
-        doc = document(ROOT / d["file"])
+        doc = document(file)
         doc["features"] = [f for f in doc["features"] if f["id"] < d["steps"][0]]
         with tempfile.NamedTemporaryFile(suffix=".sc", dir=home) as t:
             write_design(t.name, doc)

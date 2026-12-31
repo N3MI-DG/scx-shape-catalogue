@@ -22,6 +22,8 @@ The two come to a rounded surface in different ways, so their area and volume co
 
 A few designs use a setting that the official SolidCraft does not know yet. It skips the setting and builds something else, so these designs are left out of the comparison and of the solidcore graphs.
 
+The designs were saved with scx, and solidcore names some edges and faces differently. When it cannot find a picked edge or face by its name, the design is built again with the points that are stored with the picks. The page of the design says so. If solidcore's shape is a little different at that step, a point can land on another edge, so read a different area or volume on such a design with care.
+
 Everything else on this site, such as the pictures, the highlights and the lists by feature and shape, is about scx.
 
 ## Issues
