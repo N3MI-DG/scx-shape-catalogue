@@ -7,6 +7,7 @@ CAD designs that each test one feature on one kind of shape, built with every ve
 | Folder | What is in it |
 |---|---|
 | `designs/001`, `002`, … | The `.sc` files, 500 in each folder. The folders have no meaning. |
+| `retired` | Designs put on hold in a review. They are not tested and not on the site. |
 | `data/designs.json` | What each design is and tests, one line per design |
 | `data/results/VERSION.json` | The results of one scx version, one line per design |
 | `data/pictures.json` | What each picture shows |
@@ -46,7 +47,7 @@ The steps can also be run alone:
   - it stopped passing: the pictures of the pass stay beside the new ones;
   - it still passes with another volume: both stay.
 - `scripts/build_release.py`: build the program to test, on an scx release from crates.io.
-- `scripts/add_designs.py TABLE.csv`: add designs from a table. Its help lists the columns. `--hold DECISIONS.md` leaves out the ones a review put on hold.
+- `scripts/add_designs.py TABLE.csv`: add designs from a table. Its help lists the columns. `--hold DECISIONS.md` puts the ones a review put on hold in `retired` instead.
 
 ## Look at the site on your own computer
 

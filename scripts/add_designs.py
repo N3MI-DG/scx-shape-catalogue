@@ -5,7 +5,8 @@
 
 TABLE.csv has one row per design: case, title, how_to_build, surfaces, side, material_angle, edge, feature,
 instruction, size_level, result, message, file (the .sc, relative to the table). Designs marked "hold" in
-DECISIONS.md (the review page's export) are left out. A design already in the catalogue is updated in place.
+DECISIONS.md (the review page's export) go to the folder retired instead: kept, but not in the catalogue, so they
+are never tested or shown. A design already in the catalogue is updated in place.
 
 Files are copied with every feature switched on and without their saved results into designs/001, 002, ... with 500 in each. The folders mean
 nothing: data/designs.json says what a design is.
@@ -14,6 +15,7 @@ import argparse, csv, json, re, sys
 from pathlib import Path
 from catalogue import *
 
+RETIRED = ROOT / "retired"
 BASE = re.compile(r"^(First|Second|Third|Block|Then\d*)$")
 HELPERS = {"sketch", "move", "remove", "surface_offset"}
 # feature type in the file -> the tag on the page
@@ -85,11 +87,17 @@ def main():
         i = row["case"]
         if i in hold:
             held += 1
-            continue
+            if i in have:
+                print(f"{i} is on hold, but already in the catalogue: left there")
+                continue
         source = a.table.parent / row["file"]
         doc = document(source)
         for x in doc["features"]:  # some were saved switched off because they never finish: every feature is tested
             x["suppressed"] = False
+        if i in hold:
+            RETIRED.mkdir(exist_ok=True)
+            write_design(RETIRED / source.name, doc)
+            continue
         ids = tested(doc)
         features, shapes, tests, pairs = tags(row, doc, ids)
         if i in have:
@@ -101,15 +109,18 @@ def main():
             new += 1
         (ROOT / file).parent.mkdir(parents=True, exist_ok=True)
         write_design(ROOT / file, doc)
+        (RETIRED / source.name).unlink(missing_ok=True)  # it was on hold before
         d = dict(title=row["title"], file=file, build=row["how_to_build"], test=row["instruction"], features=features, shapes=shapes,
                  tests=tests, pairs=pairs, angle=row["material_angle"], steps=ids)
         if "delete the fillet" in row["feature"]:
             d["undo"] = True  # taking the fillet away again must give back the shape before it
         if i in why:
             d["why"] = why[i]
+        elif "why" in have.get(i, {}):
+            d["why"] = have[i]["why"]
         have[i] = d
     write(DATA / "designs.json", {"designs": have})
-    print(f"{new} added, {held} on hold left out, {len(have)} in the catalogue; folders: " + ", ".join(f"{k} {n}" for k, n in sorted(count.items())))
+    print(f"{new} added, {held} on hold, {len(have)} in the catalogue; folders: " + ", ".join(f"{k} {n}" for k, n in sorted(count.items())))
 
 
 if __name__ == "__main__":
