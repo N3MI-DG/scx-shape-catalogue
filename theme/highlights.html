@@ -15,8 +15,8 @@
 <a href="{{ base }}?result=fail"><b>{{ h.refused | thousands }}</b> are refused with an error</a>{% endif %}
 <a href="{{ base }}?result=timeout"><b>{{ h.endless }}</b> never finish</a>
 {% if not h.before %}<div><b>{{ h.total | when }}</b> to build all that pass</div>{% endif %}
-<div><b>{{ h.typical | when }}</b> for a typical design, the middle one</div></div>
-{% if h.speed %}<p class="gap">{% set r = h.speed.ratio %}{% if r and (r < 0.98 or r > 1.02) %}A typical design takes {{ ((1 - r) | abs * 100) | round | int }} % {{ 'less' if r < 1 else 'more' }} time than before.{% else %}A typical design takes about as long as before.{% endif %} {{ h.speed.same | thousands }} designs take the same time, give or take 10 %.</p>{% endif %}</section>
+<div><b>{{ h.typical | when }}</b> median time per design</div></div>
+{% if h.speed %}<p class="gap">{% set r = h.speed.ratio %}{% if r and (r < 0.98 or r > 1.02) %}The median change is {{ ((1 - r) | abs * 100) | round | int }} % {{ 'less' if r < 1 else 'more' }} time per design.{% else %}The median change in time per design is less than 2 %.{% endif %} {{ h.speed.same | thousands }} designs take the same time, give or take 10 %.</p>{% endif %}</section>
 {% if P.charts %}<section class="block"><h2>Progress</h2><div class="charts">
 {{ chart('ok', 'Designs that build', 'Out of ' ~ h.n | thousands ~ ' in the newest version. The scale does not start at 0.') }}
 {{ chart('flow', 'Designs gained and lost', 'Compared with the version before.') }}

@@ -22,6 +22,8 @@ Designs that build in under 3 seconds are built three times, and the middle time
 
 The [speed page](speed.md) has a graph for each kind of feature, with a dot for every design, to show which ones take long.
 
+The **median time** is that of the design in the middle when they are sorted by time: half are faster and half are slower. Unlike the mean, a few very slow designs hardly move it.
+
 On the [highlights page](highlights.md) a design counts as faster or slower when its time moved by more than 10 % and more than 5 milliseconds, and only if both versions build it. Smaller differences are normal from one run to the next.
 
 ## Changed area or volume
