@@ -1,14 +1,15 @@
 {% extends "main.html" %}
 {% block content %}<div class="stack"><h1>Designs</h1>
 <form id="f" class="filters" data-root="{{ '.' | url }}">
-<div class="wide"><label for="q">Search</label><input id="q" name="q" type="search" placeholder="C1420, torus, chord"></div>
+<div class="wide"><label for="q">Search</label><input id="q" name="q" type="search" placeholder="C1420, torus, chord{% if S.issues %}, #3259{% endif %}"></div>
 <div><label for="result">Result</label><select id="result" name="result"><option value="">Any</option><option value="pass">Pass</option><option value="fail">Any failure</option></select></div>
 <div><label for="feature">Feature</label><select id="feature" name="feature"><option value="">Any</option></select></div>
 <div><label for="shape">Shape</label><select id="shape" name="shape"><option value="">Any</option></select></div>
 <div><label for="pair">Where they meet</label><select id="pair" name="pair"><option value="">Any</option></select></div>
 <div><label for="test">Tests</label><select id="test" name="test"><option value="">Any</option></select></div>
 <div><label for="change">Since the version before</label><select id="change" name="change"><option value="">Any</option><option value="fixed">Now builds</option><option value="broken">No longer builds</option><option value="shape">Shape changed</option><option value="faster">Faster</option><option value="slower">Slower</option></select></div>
-<div><label for="sort">Order</label><select id="sort" name="sort"><option value="">Number</option><option value="slow">Slowest first</option><option value="fast">Fastest first</option></select></div>
+{% if S.issues %}<div><label for="issue">scx issue</label><select id="issue" name="issue"><option value="">Any</option><option value="none">Fails, no issue</option><option value="open">Open issue</option><option value="closed">Only closed issues</option></select></div>
+{% endif %}<div><label for="sort">Order</label><select id="sort" name="sort"><option value="">Number</option><option value="slow">Slowest first</option><option value="fast">Fastest first</option></select></div>
 </form><div class="row"><p id="n" role="status">Loading the designs…</p><button id="clear" hidden>Clear all filters</button>
 <div class="views" role="group" aria-label="View"><button type="button" data-view="grid" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Grid</button><button type="button" data-view="list" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3v3H4zM4 10.5h3v3H4zM4 16h3v3H4zM11 6.5h9M11 12h9M11 17.5h9"/></svg>List</button></div></div></div>
 <div class="cards" id="cards"></div><div class="more"><button id="more" hidden>Show more</button></div>

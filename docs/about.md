@@ -14,6 +14,12 @@ Each design is a small CAD part with one feature, or a short chain of features, 
 
 A pass does not prove that the shape is exactly right. Area and volume are recorded so that a change between versions shows up.
 
+## Issues
+
+A design that fails links to the scx issue that covers it, open or closed. **No issue** means that nobody has reported the failure to scx as far as this site knows. The [list of designs](browse.md) can show only those.
+
+An issue can be closed while the design still fails, because the fix is not in the version that was tested. The design's page says whether the issue was closed before or after the source of that version was made.
+
 ## Time
 
 The time is for the tested steps only, not for the plain shapes under them. For a failure it is the time until the program gave up. The page of a design has the time of every step.

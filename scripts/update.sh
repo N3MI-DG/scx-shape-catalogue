@@ -17,6 +17,7 @@ fi
 cli=()
 for ((i = 1; i < $#; i++)); do [[ "${!i}" != --cli ]] || { j=$((i + 1)); cli=(--cli "${!j}"); }; done
 .venv/bin/python scripts/pictures.py "${cli[@]}" || echo "Some pictures could not be drawn: see above. The site works without them."
+.venv/bin/python scripts/issues.py || echo "The links to scx issues were not refreshed. GitHub does it when it builds the site."
 .venv/bin/mkdocs build -q -d site
 echo
 echo "Done. Look at it:  scripts/preview.sh"

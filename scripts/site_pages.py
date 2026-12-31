@@ -88,6 +88,17 @@ def compare(i, p, history):
     return out
 
 
+def covering(i):
+    """The scx issues that cover a design, open ones first. For a closed one: was it closed after the source of the version tested last was made?"""
+    out = []
+    v = S["V"][-1]["version"] if S["V"] else {}
+    made = S["source"].get(v.get("id")) or v.get("scx_date") or ""
+    for k, n in S["issues"].items():
+        if i in n["designs"]:
+            out.append(dict(n, number=int(k), open=n["state"] == "open", later=n.get("closed", "") > made))
+    return sorted(out, key=lambda n: (not n["open"], n["number"]))
+
+
 def progress(tested, D, ids):
     """Everything on the highlights page."""
     H = cat.highlights(tested)
@@ -145,7 +156,10 @@ def load():
         tested.append(dict(v["version"], name=cat.name(v["version"]), n=len(rows), ok=len(ok), status=status,
                            passing_ms=sum(ok), fixed=[i for i, r in rows.items() if r["turned"] == "fixed"], broken=[i for i, r in rows.items() if r["turned"] == "broken"],
                            changed=[i for i, r in rows.items() if r["flag"]], first=n == 0, slow=sorted((i for i in rows if rows[i]["ok"]), key=lambda i: -rows[i]["ms"])[:8], rows=rows))
-    S.update(progress=progress(V, D, ids), D=D, V=V, P=P, ids=ids, at={i: n for n, i in enumerate(ids)}, history=history, now=now, tested=tested, features=groups("features"), shapes=groups("shapes"))
+    found = cat.read(cat.DATA / "issues.json", {})
+    S.update(issues=found.get("issues", {}), issues_repo=found.get("repo"), source=found.get("source", {}), V=V)
+    issues = {i: covering(i) for i in ids}
+    S.update(issue=issues, unreported=[i for i in ids if now[i] and not now[i]["ok"] and not issues[i]], progress=progress(V, D, ids), D=D, V=V, P=P, ids=ids, at={i: n for n, i in enumerate(ids)}, history=history, now=now, tested=tested, features=groups("features"), shapes=groups("shapes"))
 
 
 def origin():
@@ -183,8 +197,8 @@ def on_files(files, config):
     rows = []
     for i in S["ids"]:
         d, r = S["D"][i], S["now"][i]
-        rows.append([i, d["title"], r["status"] if r else "", round(r["ms"], 1) if r else 0, *([at[k][t] for t in d[k]] for k in names), int(bool(r and r["flag"])), r["turned"] if r else "", int(i in S["P"]), speed(i)])
-    files.append(File.generated(config, "designs.json", content=json.dumps(dict(names=names, status=cat.STATUS, designs=rows), ensure_ascii=False, separators=(",", ":"))))
+        rows.append([i, d["title"], r["status"] if r else "", round(r["ms"], 1) if r else 0, *([at[k][t] for t in d[k]] for k in names), int(bool(r and r["flag"])), r["turned"] if r else "", int(i in S["P"]), speed(i), [n["number"] if n["open"] else -n["number"] for n in S["issue"][i]]])
+    files.append(File.generated(config, "designs.json", content=json.dumps(dict(names=names, status=cat.STATUS, issues=bool(S["issues"]), designs=rows), ensure_ascii=False, separators=(",", ":"))))
     return files
 
 
@@ -213,5 +227,5 @@ def on_page_context(context, page, config, nav):
         strip = lambda t: re.sub(r"\s+", " ", t or "").strip()
         explain = why.get("text") if rows and not rows[0]["ok"] and why and (strip(why["error"]) == strip(rows[0].get("error")) or (not why["error"] and rows[0]["status"] == "timeout") or rows[0]["status"] == "wrong") else None
         context.update(i=i, d=d, p=p, rows=rows, now=rows[0] if rows else None, prev=ids[n - 1] if n else None, next=ids[n + 1] if n + 1 < len(ids) else None,
-                       legend=legend(p), captions=captions(p), compare=compare(i, p, rows[::-1]), explain=explain, n=n + 1, count=len(ids))
+                       legend=legend(p), captions=captions(p), compare=compare(i, p, rows[::-1]), explain=explain, issues=S["issue"][i], n=n + 1, count=len(ids))
     return context

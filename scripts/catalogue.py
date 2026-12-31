@@ -31,11 +31,12 @@ def write(path, value):
     """One entry per line, so a change to one design is a one-line diff."""
     path = Path(path)
     line = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
-    if isinstance(value, dict) and "designs" in value:
-        head = {k: v for k, v in value.items() if k != "designs"}
-        rows = value["designs"]
+    many = next((k for k in ("designs", "issues") if isinstance(value, dict) and k in value), None)
+    if many:
+        head = {k: v for k, v in value.items() if k != many}
+        rows = value[many]
         body = ",\n".join(f"{line(k)}:{line(rows[k])}" for k in sorted(rows))
-        text = "{" + "".join(f"{line(k)}:{line(v)},\n" for k, v in head.items()) + '"designs":{\n' + body + "\n}}\n"
+        text = "{" + "".join(f"{line(k)}:{line(v)},\n" for k, v in head.items()) + line(many) + ":{\n" + body + "\n}}\n"
     else:
         text = json.dumps(value, ensure_ascii=False, indent=1) + "\n"
     tmp = path.with_suffix(path.suffix + ".tmp")
