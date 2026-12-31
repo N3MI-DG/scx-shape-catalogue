@@ -1,7 +1,7 @@
 {% extends "main.html" %}
 {% block content %}<div class="stack"><h1>Speed</h1>
-<p>Each dot is one design, placed by the time its tested steps take{% if latest %} with {{ latest.name }}{% endif %}. The slow ones stand on the right. Every graph has the same scale, on which each line is ten times slower than the one before. Point at a dot to see its design, and click to open it.</p>
-<form id="f" class="filters" data-root="{{ '.' | url }}">
+<p>Each dot is one design, placed by the time its tested steps take{% if latest and not core %} with {{ latest.name }}{% endif %}.{% if core %} There are two graphs for each: {{ latest.name }}, and solidcore in {{ core.name }}.{% endif %} The slow ones stand on the right. Every graph has the same scale, on which each line is ten times slower than the one before. Point at a dot to see its design, and click to open it.</p>
+<form id="f" class="filters" data-root="{{ '.' | url }}"{% if core and latest %} data-scx="{{ latest.name }}" data-solidcore="solidcore, {{ core.name }}"{% endif %}>
 <div><label for="by">One graph for each</label><select id="by" name="by"><option value="feature">Feature</option><option value="shape">Shape</option><option value="test">Test</option><option value="pair">Pair of surfaces that meet</option></select></div>
 <div><label for="result">Result</label><select id="result" name="result"><option value="">Any</option><option value="pass">Pass</option><option value="fail">Fail</option></select></div>
 <div><label for="order">Order</label><select id="order" name="order"><option value="">Most designs first</option><option value="typical">Slowest median time first</option><option value="slow">Most designs over 1 s first</option></select></div>

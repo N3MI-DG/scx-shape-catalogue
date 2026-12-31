@@ -14,6 +14,16 @@ Each design is a small CAD part with one feature, or a short chain of features, 
 
 A pass does not prove that the shape is exactly right. Area and volume are recorded so that a change between versions shows up.
 
+## scx and solidcore
+
+The official SolidCraft still has another kernel, solidcore. Until it includes scx, both are tested on the same computer, and the [comparison](compare.md) sets the newest results of each side by side. A design's page shows both too.
+
+The two come to a rounded surface in different ways, so their area and volume count as the same when they differ by less than 0.01 %. A difference a little above that can still come from the fitting. With a large one, at least one of the shapes is wrong, but the comparison does not say which.
+
+A few designs use a setting that the official SolidCraft does not know yet. It skips the setting and builds something else, so these designs are left out of the comparison and of the solidcore graphs.
+
+Everything else on this site, such as the pictures, the highlights and the lists by feature and shape, is about scx.
+
 ## Issues
 
 A design that fails links to the scx issue that covers it, open or closed. **No issue** means that nobody has reported the failure to scx as far as this site knows. The [list of designs](browse.md) can show only those.
@@ -26,7 +36,7 @@ The time is for the tested steps only, not for the plain shapes under them. For 
 
 Designs that build in under 3 seconds are built three times, and the middle time is kept.
 
-The [speed page](speed.md) has a graph for each kind of feature, with a dot for every design, to show which ones take long.
+The [speed page](speed.md) has a graph for each kind of feature and each kernel, with a dot for every design, to show which ones take long.
 
 The **median time** is that of the design in the middle when they are sorted by time: half are faster and half are slower. Unlike the mean, a few very slow designs hardly move it.
 

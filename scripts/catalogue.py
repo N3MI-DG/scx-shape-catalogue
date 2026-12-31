@@ -5,11 +5,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("CATALOGUE_DATA", ROOT / "data"))  # another folder to try the site with made-up results
 DESIGNS = ROOT / "designs"
-RESULTS = DATA / "results"
+RESULTS = DATA / "results"  # of scx
+SOLIDCORE = RESULTS / "solidcore"  # of the official SolidCraft, as long as its kernel is solidcore
 PICTURES = ROOT / "docs" / "img" / "designs"
 PER_FOLDER = 500
 # Two passing versions whose area or volume differ by more than this share are flagged.
 CHANGE = 1e-5
+# The same for scx against solidcore, which come to a rounded surface in different ways.
+KERNELS = 1e-4
 
 PASS = "pass"
 STATUS = {
@@ -48,24 +51,28 @@ def designs():
     return read(DATA / "designs.json", {"designs": {}})["designs"]
 
 
-def versions():
-    """Every tested version, oldest first."""
-    found = [read(p) for p in sorted(RESULTS.glob("*.json"))]
-    return sorted(found, key=lambda v: (v["version"].get("scx_date") or v["version"]["collected"], v["version"]["collected"]))
+def versions(folder=RESULTS):
+    """Every tested version of scx, or of solidcore with folder=SOLIDCORE, oldest first."""
+    found = [read(p) for p in sorted(folder.glob("*.json"))]
+    return sorted(found, key=lambda v: (v["version"].get("scx_date") or v["version"].get("released") or v["version"]["collected"], v["version"]["collected"]))
+
+
+def kernel(version):
+    return version.get("kernel", "scx")
 
 
 def name(version):
-    """scx 0.5.0 for a release, scx ca3a8dc3ce for a build from source"""
-    return "scx " + version["id"]
+    """scx 0.5.0 for a release, scx ca3a8dc3ce for a build from source, SolidCraft 0.78.0 for the official program with solidcore"""
+    return ("scx " if kernel(version) == "scx" else "SolidCraft ") + version["id"]
 
 
 def program():
-    """The installed command-line SolidCraft that has scx."""
-    return shutil.which("solidcraft-scx-cli") or shutil.which("solidcraft-cli")
+    """The installed command-line SolidCraft, the official one. A build with another scx is named with --cli."""
+    return shutil.which("solidcraft-cli")
 
 
-def differs(a, b):
-    return a is not None and b is not None and abs(a - b) > CHANGE * max(abs(a), abs(b), 1e-9)
+def differs(a, b, share=CHANGE):
+    return a is not None and b is not None and abs(a - b) > share * max(abs(a), abs(b), 1e-9)
 
 
 def history(design, tested):
@@ -141,6 +148,47 @@ def highlights(tested):
         before = v
         last.update((i, D[i]) for i in ok)
     return out
+
+
+# How many times longer the slower kernel takes, for the groups on the comparison page.
+TIMES = (1.25, 3, 10)
+
+
+def versus(a, b):
+    """The newest results of scx (a) and of solidcore (b) side by side: {design: what came of it}.
+    kind   same: both build the same shape, shape: both build it but area or volume differ, scx or solidcore: only that
+           one builds it, neither, or unlike: one program doesn't know a setting the design uses, so it was asked for something else
+    faster scx or solidcore, if both build it and the times differ by more than is normal between two runs
+    ratio  solidcore's time as a multiple of scx's, if both build it and either takes long enough to tell"""
+    out = {}
+    for i in sorted(set(a) & set(b)):
+        x, y = a[i], b[i]
+        both = x["status"] == y["status"] == PASS
+        c = out[i] = dict(kind="neither", faster="", ratio=None, a=x, b=y)
+        if x.get("unread") or y.get("unread"):
+            c["kind"] = "unlike"
+            continue
+        if both:
+            c["kind"] = "shape" if any(differs(x.get(k), y.get(k), KERNELS) for k in ("area", "volume")) else "same"
+            by = y["ms"] - x["ms"]
+            if abs(by) > max(NOISE_MS, FASTER * min(x["ms"], y["ms"])):
+                c["faster"] = "scx" if by > 0 else "solidcore"
+            if min(x["ms"], y["ms"]) > 0 and max(x["ms"], y["ms"]) >= NOISE_MS:
+                c["ratio"] = y["ms"] / x["ms"]
+        elif PASS in (x["status"], y["status"]):
+            c["kind"] = "scx" if x["status"] == PASS else "solidcore"
+    return out
+
+
+def tally(cells):
+    """The numbers of a group of designs on the comparison page, from what versus() says of each."""
+    fair = [c for c in cells if c["kind"] != "unlike"]
+    n = {k: sum(c["kind"] == k for c in fair) for k in ("same", "shape", "scx", "solidcore", "neither")}
+    both = [c for c in fair if c["kind"] in ("same", "shape")]
+    return dict(n, n=len(fair), unlike=len(cells) - len(fair), both=len(both), ok_scx=len(both) + n["scx"], ok_solidcore=len(both) + n["solidcore"],
+                ms_scx=sum(c["a"]["ms"] for c in both), ms_solidcore=sum(c["b"]["ms"] for c in both), typical_scx=median([c["a"]["ms"] for c in both]),
+                typical_solidcore=median([c["b"]["ms"] for c in both]), faster_scx=sum(c["faster"] == "scx" for c in both),
+                faster_solidcore=sum(c["faster"] == "solidcore" for c in both), ratio=median([c["ratio"] for c in both if c["ratio"]]))
 
 
 def same_work(tested):

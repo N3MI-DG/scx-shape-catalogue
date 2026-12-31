@@ -1,8 +1,9 @@
 {% extends "main.html" %}{% import "parts.html" as x with context %}
 {% block content %}{% set base = 'browse/' | url %}
 <section class="top"><div><h1>scx shape catalogue</h1>
-<p>{{ S.ids | length | thousands }} CAD designs, each testing a feature on one kind of shape, built with every version of the scx kernel.</p>
+<p>{{ S.ids | length | thousands }} CAD designs, each testing a feature on one kind of shape, built with every version of the scx kernel{% if core %} and with solidcore, the kernel of the official SolidCraft{% endif %}.</p>
 {% if latest %}<div>{{ x.bar(latest.ok, latest.n) }}<p class="small gap"><b>{{ latest.name }}</b>: <b>{{ rate(latest.ok, latest.n, 1) }}</b> pass rate, {{ latest.ok | thousands }} pass, {{ (latest.n - latest.ok) | thousands }} fail</p></div>{% endif %}
+{% if core %}<div>{{ x.bar(core.ok, core.n) }}<p class="small gap"><b>{{ core.name }}</b>, with solidcore: <b>{{ rate(core.ok, core.n, 1) }}</b> pass rate, {{ core.ok | thousands }} pass, {{ (core.n - core.ok) | thousands }} fail. <a href="{{ 'compare/' | url }}">Compare the two</a></p></div>{% endif %}
 <form action="{{ base }}"><label for="find">Find a design</label><div class="row"><input id="find" name="q" type="search" placeholder="C1420, torus, chord"><button class="pri">Search</button></div></form>
 <div class="row"><a class="btn" href="{{ base }}?result=fail">Designs that fail</a>{% if S.issues and S.unreported %}<a class="btn" href="{{ base }}?issue=none">Failures without an issue ({{ S.unreported | length }})</a>{% endif %}<a class="btn" href="{{ base }}">All designs</a></div></div>
 {% if S.P %}{% set i = 'C0275' if 'C0275' in S.P else S.P | first %}<section id="show" data-root="{{ '.' | url }}" role="group" aria-roledescription="carousel" aria-label="Ten random designs"><noscript><a href="{{ ('designs/' ~ i | lower ~ '/') | url }}"><img src="{{ ('img/designs/' ~ i ~ '.webp') | url }}" width="1200" height="900" alt="{{ i }}: {{ S.D[i].title }}"></a></noscript></section>{% endif %}</section>

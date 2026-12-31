@@ -65,7 +65,7 @@ table.wide{max-width:none}table.wide th,table.wide td{white-space:nowrap}table.g
 .before{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 32px;align-items:start}.before>div{display:grid;gap:12px}.before a{display:block}.before img{display:block;width:100%;height:auto;border-radius:8px}
 /* speed */
 .speed .plot{margin-top:12px}.speed .plot circle{stroke:none}.speed .plot .ringed{fill:none;stroke:var(--ink);stroke-width:2}.legend i.dot{border-radius:50%}.slowest{display:flex;flex-wrap:wrap;gap:4px 18px;max-width:none;margin-top:8px;font-variant-numeric:tabular-nums}.slowest>*{white-space:nowrap}
-@media(max-width:480px){header nav{display:grid;grid-template-columns:repeat(4,auto);gap:0 12px;padding-block:4px}header a{padding:7px 0}}
+@media(max-width:640px){header nav{display:grid;grid-template-columns:repeat(4,auto);gap:0 12px;padding-block:4px}header a{padding:7px 0}}
 /* random designs on the overview */
 #show{aspect-ratio:4/3;margin-bottom:84px;position:relative}#show>a img{border-radius:8px}
 .track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:8px;height:100%;background:#eef0f3;overscroll-behavior-x:contain}.track::-webkit-scrollbar{display:none}
@@ -80,3 +80,7 @@ table.wide{max-width:none}table.wide th,table.wide td{white-space:nowrap}table.g
 /* scx issues */
 @media(min-width:901px){.filters .wide{grid-column:span 2}}
 .chip.done{background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--soft)}.row.tight{gap:6px}.lines .end{display:flex;flex-wrap:wrap;gap:4px 6px}
+/* scx beside solidcore */
+.over{margin:24px 0 4px}@media(min-width:701px){.nums.three{grid-template-columns:repeat(3,minmax(0,1fr))}}.one+.one{margin-top:22px}.versus td:first-child{white-space:normal;min-width:150px}
+.spread{max-width:760px;margin-top:8px}.spread td{padding-block:6px;vertical-align:middle;white-space:nowrap}.spread td:last-child{width:100%}.spread span{display:flex;align-items:center;gap:8px}.spread i{display:block;height:18px;border-radius:0 4px 4px 0;flex-shrink:1}.spread b{font-weight:600}
+.spread .c1{background:var(--up)}.spread .c2{background:var(--down)}.spread .c0{background:var(--soft)}

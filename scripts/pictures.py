@@ -8,7 +8,8 @@
 
 A design that builds is drawn finished, with what the feature made in orange. One that fails is drawn just before
 the failing step, with the picked edges or faces in orange. The outcome is that of the newest version in
-data/results, and the installed program (normally that version) makes the shapes.
+data/results, and the installed program (normally that version) makes the shapes. Pictures are only made of what scx
+builds: with a program that has solidcore, this draws nothing.
 
 When a design stops passing, or its volume changes, the pictures from before stay too, and its page shows both.
 
@@ -19,6 +20,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from catalogue import *
+from collect import app_version, scx_in
 
 HERE = Path(__file__).resolve().parent
 BATCH = 120
@@ -361,10 +363,16 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("only", nargs="*")
     a.add_argument("--cli", default=program())
+    a.add_argument("--scx", metavar="VERSION", help="the scx in the program, as for collect.py")
     a.add_argument("--redo", action="store_true")
     a.add_argument("--jobs", type=int, default=max(2, min(5, RAM_MB // 6000, (os.cpu_count() or 2) // 2)))
     a.add_argument("--results", type=Path, help="another results file than the newest")
     a = a.parse_args()
+    if not a.cli:
+        sys.exit("No solidcraft-cli is installed: give the program with --cli.")
+    if not scx_in(a.cli, app_version(a.cli), a.scx):
+        print("No pictures to draw: this SolidCraft has solidcore, and the pictures are of what scx builds.")
+        return
     D = designs()
     newest = read(a.results) if a.results else versions()[-1]
     R = newest["designs"]

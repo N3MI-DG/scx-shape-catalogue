@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Build every design with the installed SolidCraft and its scx kernel, and record what happened.
+"""Build every design with the installed SolidCraft, or with the one given by --cli, and record what happened.
 
   collect.py                 all designs not yet recorded for the installed version
   collect.py --redo          all of them again
   collect.py C0301 C0990     only these, again
 
-Writes data/results/<scx version>.json: pass or fail, the error, time per step, area, volume. It saves as it goes,
-so a stopped run carries on where it was. Nothing is drawn here: run pictures.py afterwards (or update.sh for both).
+It finds out which kernel the program has. With scx it writes data/results/<scx version>.json. The official SolidCraft
+still has solidcore: that goes to data/results/solidcore/<SolidCraft version>.json, and the site compares the two.
+
+Recorded are pass or fail, the error, time per step, area and volume. It saves as it goes, so a stopped run carries on
+where it was. Nothing is drawn here: run pictures.py afterwards (or update.sh for both).
 
 Times are the program's own for each step. A design that builds in under 3 s is built three times and the middle
 time kept. Leave the computer alone while it runs.
 """
-import argparse, datetime, json, os, shutil, statistics, subprocess, sys, tempfile, threading, time, urllib.request
+import argparse, datetime, json, mmap, os, shutil, statistics, subprocess, sys, tempfile, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from catalogue import *
 
@@ -27,14 +30,43 @@ def fetch(url):
         print(f"note: could not read {url}: {e}", file=sys.stderr)
 
 
-def version(cli, scx=None):
-    """Which scx is in the program. --scx says it; else the BUILD file beside a program made by build_release.py or
-    build_scx; else the Cargo.lock that this version of SolidCraft was released with."""
+def scx_in(cli, app, scx=None):
+    """Which scx is in the program, or None if it has solidcore. --scx says it; else the BUILD file beside a program made
+    by build_release.py or build_scx; else the Cargo.lock that this version of SolidCraft was released with."""
+    scx = scx or build_file(cli).get("scx-release") or build_file(cli).get("scx") or shipped(app)
+    if not scx and mentions_scx(cli):
+        sys.exit(f"This SolidCraft {app} has the scx kernel, but the released {app} does not: name the scx version in it with --scx.")
+    return scx
+
+
+def build_file(cli):
     beside = Path(cli).resolve().parent.parent / "BUILD"
-    build = dict(l.split(" ", 1) for l in beside.read_text().splitlines() if " " in l) if beside.exists() else {}
-    app = subprocess.run([cli, "--version"], capture_output=True, text=True).stdout.split()[-1]
-    scx = scx or build.get("scx-release") or build.get("scx") or shipped(app)
-    v = dict(id=scx, scx_release=None, scx_commit=None, scx_date=None, solidcraft=app, build=build.get("release"),
+    return dict(l.split(" ", 1) for l in beside.read_text().splitlines() if " " in l) if beside.exists() else {}
+
+
+def mentions_scx(cli):
+    """Whether the program holds the name of an scx error. The installed solidcraft-cli only starts the solidcraft beside it, so look there too."""
+    cli = Path(cli).resolve()
+    for f in {cli, cli.with_name(cli.name.replace("-cli", ""))}:
+        if f.is_file():
+            with open(f, "rb") as r, mmap.mmap(r.fileno(), 0, access=mmap.ACCESS_READ) as m:
+                if m.find(b"ScxRefuses") >= 0:
+                    return True
+    return False
+
+
+def app_version(cli):
+    return subprocess.run([cli, "--version"], capture_output=True, text=True).stdout.split()[-1]
+
+
+def version(cli, scx=None):
+    """What is tested, for the head of the results file."""
+    app = app_version(cli)
+    scx = scx_in(cli, app, scx)
+    if not scx:
+        about = fetch(f"https://api.github.com/repos/{APP}/releases/tags/v{app}")
+        return dict(id=app, kernel="solidcore", released=about and json.loads(about)["published_at"], solidcraft=app, collected=datetime.date.today().isoformat(), limit_s=LIMIT)
+    v = dict(id=scx, scx_release=None, scx_commit=None, scx_date=None, solidcraft=app, build=build_file(cli).get("release"),
              collected=datetime.date.today().isoformat(), limit_s=LIMIT)
     if re.fullmatch(r"\d+\.\d+\.\d+\S*", scx):
         crate = fetch(f"https://crates.io/api/v1/crates/scx-brep/{scx}")
@@ -51,12 +83,35 @@ def version(cli, scx=None):
 
 
 def shipped(app):
+    """The scx that SolidCraft was released with, or None if that was solidcore."""
     lock = fetch(f"https://raw.githubusercontent.com/{APP}/v{app}/Cargo.lock")
-    m = lock and re.search(r'^name = "scx-blend"\nversion = "([^"]+)"\nsource = "([^"]+)"', lock, re.M)
-    if m:
-        return m[2].split("#")[1] if m[2].startswith("git+") else m[1]
-    sys.exit(f"SolidCraft {app} does not include the scx kernel, as far as its Cargo.lock says. If it does, name the version with --scx."
-             if lock else f"Could not find out which scx is in SolidCraft {app}: name it with --scx.")
+    if not lock:
+        sys.exit(f"Could not find out which kernel is in SolidCraft {app}. If it is scx, name the version with --scx.")
+    m = re.search(r'^name = "scx-blend"\nversion = "([^"]+)"\nsource = "([^"]+)"', lock, re.M)
+    return m and (m[2].split("#")[1] if m[2].startswith("git+") else m[1])
+
+
+def harmless(step, key):
+    """Whether an older SolidCraft can skip this setting and still build the shape that was asked for."""
+    value = step.get(key)
+    if key == "whole_faces":  # only repeats which faces were picked
+        return True
+    if key == "angle_along_end":  # changes a loft only if it asks for an angle at an end
+        return not any("angle" in k for k in re.findall(r'"(\w+)":', json.dumps(step)) if k != key)
+    return (key, value) in (("curved_end", "tangent"), ("ends", "as_before"))  # what it does anyway
+
+
+def unread(file, report):
+    """The settings of a design that this program does not know, so that it builds something else than was asked."""
+    out = []
+    steps = {f["name"]: f for f in document(file)["features"]}
+    for what in (report.get("newer_file") or {}).get("not_understood", ()):
+        m = re.fullmatch(r"field `features\[(.+)\]\.(\w+)`", what)
+        step = steps.get(m[1], {}) if m else {}
+        if not m or not harmless(step, m[2]):
+            value = step.get(m[2]) if m else None
+            out.append(what if not m else f"{m[1]}: {m[2]}" + (f" = {value}" if isinstance(value, (str, int, float)) else ""))
+    return out
 
 
 def build(cli, file, home, limit=LIMIT):
@@ -111,6 +166,9 @@ def one(cli, d, home):
     warn = [f["warning"] for f in j["timeline"] if f["warning"]]
     if warn:
         r["warning"] = "; ".join(warn)
+    skipped = unread(ROOT / d["file"], j)
+    if skipped:
+        r["unread"] = skipped
     if errors:
         r.update(status="fail", failed=errors[0]["name"], error=errors[0]["error"], failed_id=errors[0]["id"])
     elif any(not b.get("closed") for b in j["bodies"]) or not j["bodies"]:
@@ -134,12 +192,17 @@ def main():
     a.add_argument("--scx", metavar="VERSION", help="the scx in it, a release such as 0.5.0 or a commit, if it cannot be found out")
     a.add_argument("--redo", action="store_true")
     a.add_argument("--jobs", type=int, default=2, help="side by side; more makes the times less steady")
-    a.add_argument("--out", type=Path, default=RESULTS)
+    a.add_argument("--out", type=Path, help="another folder for the results file")
+    a.add_argument("--kernel", action="store_true", help="only say which kernel the program has: scx or solidcore")
     a = a.parse_args()
     if not a.cli:
         sys.exit("No solidcraft-cli is installed: give the program with --cli.")
+    if a.kernel:
+        print("scx" if scx_in(a.cli, app_version(a.cli), a.scx) else "solidcore")
+        return
     v = version(a.cli, a.scx)
-    path = a.out / f"{v['id']}.json"
+    path = (a.out or (RESULTS if kernel(v) == "scx" else SOLIDCORE)) / f"{v['id']}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
     done = read(path, {"version": v, "designs": {}})
     was = done["version"]
     if was["solidcraft"] != v["solidcraft"] and not (a.redo and not a.only):
@@ -151,7 +214,7 @@ def main():
     todo = [i for i in (a.only or sorted(D)) if a.only or a.redo or i not in done["designs"]]
     if unknown := [i for i in todo if i not in D]:
         sys.exit("Not in the catalogue: " + ", ".join(unknown))
-    print(f"{name(v)}, SolidCraft {v['solidcraft']}: {len(todo)} designs to build", flush=True)
+    print(f"{name(v)}, " + (f"in SolidCraft {v['solidcraft']}" if kernel(v) == "scx" else "with solidcore") + f": {len(todo)} designs to build", flush=True)
     t0 = saved = time.time()
     with tempfile.TemporaryDirectory(prefix="shape-catalogue-") as home, ThreadPoolExecutor(a.jobs) as pool:
         jobs = {pool.submit(one, a.cli, D[i], home): i for i in todo}

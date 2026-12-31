@@ -1,0 +1,34 @@
+{% extends "main.html" %}{% import "parts.html" as x with context %}
+{% macro link(i) %}<a href="{{ ('designs/' ~ i | lower ~ '/') | url }}" title="{{ S.D[i].title }}">{{ i }}</a>{% endmacro %}
+{% macro n(count, one='design') %}{{ count | thousands }} {{ one }}{{ '' if count == 1 else 's' }}{% endmacro %}
+{% macro gap(a, b) %}{{ change(b, b - a) if b != a and a else 'same' }}{% endmacro %}
+{% macro table(list, key, title, base) %}<div class="scroll"><table class="wide versus"><thead><tr><th>{{ title }}</th><th class="num">Designs</th><th class="num">scx builds</th><th class="num">solidcore builds</th><th class="num">Only scx</th><th class="num">Only solidcore</th><th class="num">Median, scx</th><th class="num">Median, solidcore</th><th class="num">Faster</th></tr></thead><tbody>
+{% for g in list %}{% set at = base ~ '?' ~ key ~ '=' ~ (g.name | q) %}<tr><td><a href="{{ at }}">{{ g.name }}</a></td><td class="num">{{ g.n }}</td><td class="num">{{ rate(g.ok_scx, g.n) }}</td><td class="num">{{ rate(g.ok_solidcore, g.n) }}</td>
+{% for k in ('scx', 'solidcore') %}<td class="num">{% if g[k] %}<a href="{{ at }}&amp;versus={{ k }}">{{ g[k] }}</a>{% else %}0{% endif %}</td>{% endfor %}
+<td class="num">{{ g.typical_scx | when if g.both }}</td><td class="num">{{ g.typical_solidcore | when if g.both }}</td><td class="num">{% if g.ratio %}{% if g.ratio > 1.05 or g.ratio < 0.952 %}{{ 'scx' if g.ratio > 1 else 'solidcore' }}, {{ times(g.ratio) }}×{% else %}equal{% endif %}{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endmacro %}
+{% macro slow(list, title) %}{% if list %}<div><h3>{{ title }}</h3><div class="scroll"><table><thead><tr><th>Design</th><th>Tests</th><th class="num">scx</th><th class="num">solidcore</th></tr></thead><tbody>{% for i in list %}{% set c = S.cells[i] %}<tr><td>{{ link(i) }}</td><td>{{ S.D[i].tests[0] }}</td><td class="num">{{ c.a.ms | when }}</td><td class="num">{{ c.b.ms | when }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}{% endmacro %}
+{% block content %}{% set base = 'browse/' | url %}{% set A = S.against %}
+{% if not A %}<div class="stack"><h1>scx and solidcore</h1><p>The official SolidCraft, which has the solidcore kernel, has not been tested yet.</p></div>{% else %}{% set a = A.all %}
+<div class="stack"><h1>scx and solidcore</h1><p>The newest scx tested, <b>{{ A.scx | vname }}</b>, beside solidcore, the kernel of the official <b>{{ A.core | vname }}</b>. Both were given the same designs.</p>
+<div class="half stack">{% for who, ok in [('scx', a.ok_scx), ('solidcore', a.ok_solidcore)] %}<div>{{ x.bar(ok, a.n) }}<p class="small gap"><b>{{ who }}</b>: <b>{{ rate(ok, a.n, 1) }}</b> pass rate, {{ ok | thousands }} pass, {{ (a.n - ok) | thousands }} fail</p></div>{% endfor %}</div></div>
+<section class="block"><h2>Which one builds them</h2><div class="nums">
+<a href="{{ base }}?versus=same"><b>{{ a.same | thousands }}</b> both build, with the same area and volume</a>
+<a href="{{ base }}?versus=shape"><b>{{ a.shape | thousands }}</b> both build, but area or volume differ</a>
+<a href="{{ base }}?versus=scx"><b>{{ a.scx | thousands }}</b> only scx builds</a>
+<a href="{{ base }}?versus=solidcore"><b>{{ a.solidcore | thousands }}</b> only solidcore builds</a>
+<a href="{{ base }}?versus=neither"><b>{{ a.neither | thousands }}</b> neither builds</a></div>
+{% if a.unlike %}<p class="small soft gap">{{ n(a.unlike) }} {{ 'is' if a.unlike == 1 else 'are' }} left out, because {{ A.core | vname }} does not know a setting {{ 'it uses' if a.unlike == 1 else 'they use' }}: <a href="{{ base }}?versus=unlike">see which</a>.</p>{% endif %}</section>
+{% if a.both %}<section class="block"><h2>Time</h2><div class="nums three">
+<div><b>{{ a.ms_scx | when }}</b> scx, for the {{ n(a.both) }} that both build</div>
+<div><b>{{ a.ms_solidcore | when }}</b> solidcore, for the same designs</div>
+<div><b>{{ a.typical_scx | when }}</b> median time per design, scx</div>
+<div><b>{{ a.typical_solidcore | when }}</b> median time per design, solidcore</div>
+<a href="{{ base }}?versus=faster-scx"><b>{{ a.faster_scx | thousands }}</b> faster with scx</a>
+<a href="{{ base }}?versus=faster-solidcore"><b>{{ a.faster_solidcore | thousands }}</b> faster with solidcore</a></div>
+<h3 class="over">How much faster</h3><p class="small soft">Out of {{ n(A.timed) }} that both build{% if a.both > A.timed %}. The other {{ (a.both - A.timed) | thousands }} take both under 5 ms, too little to compare{% endif %}.</p>
+<table class="spread"><thead><tr><th>Faster</th><th>How much</th><th>Designs</th></tr></thead><tbody>{% for s in A.spread %}<tr><td>{{ s.who }}</td><td>{{ s.text }}</td><td><span><i class="{{ {'scx': 'c1', 'solidcore': 'c2'}.get(s.who, 'c0') }}" style="width:calc((100% - 60px) * {{ (s.n / A.most) | round(4) }})"></i><b>{{ s.n | thousands }}</b></span></td></tr>{% endfor %}</tbody></table></section>{% endif %}
+<section class="block"><h2>By feature</h2><p class="small soft">The times are for the designs that both build. Faster: the median of how many times faster one is on each design, which can differ from the ratio of the two median times.</p>{{ table(A.features, 'feature', 'Feature', base) }}</section>
+<section class="block"><h2>By shape</h2>{{ table(A.shapes, 'shape', 'Shape', base) }}</section>
+{% if A.top_scx or A.top_core %}<section class="block"><h2>Largest differences in time</h2><div class="pair">{{ slow(A.top_scx, 'Faster with scx') }}{{ slow(A.top_core, 'Faster with solidcore') }}</div></section>{% endif %}
+{% if A.other %}<section class="block"><h2>Different area or volume</h2><p class="small soft">Both build these designs, but the shapes are not the same. A small difference can come from how each kernel fits a rounded surface; with a large one, at least one of the shapes is wrong. solidcore against scx, largest difference first{% if A.other | length > 20 %}, the first 20 of {{ A.other | length | thousands }}{% endif %}.</p><div class="scroll"><table><thead><tr><th>Design</th><th>Shape</th><th>Tests</th><th class="num">Area</th><th class="num">Volume</th></tr></thead><tbody>{% for i in A.other[:20] %}{% set c = S.cells[i] %}<tr><td>{{ link(i) }}</td><td>{{ S.D[i].title }}</td><td>{{ S.D[i].tests[0] }}</td><td class="num">{{ gap(c.a.area, c.b.area) }}</td><td class="num">{{ gap(c.a.volume, c.b.volume) }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}{% endif %}
+{% endblock %}
