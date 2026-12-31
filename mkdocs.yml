@@ -13,6 +13,7 @@ nav:
   - Overview: index.md
   - Designs: browse.md
   - Highlights: highlights.md
+  - Speed: speed.md
   - Versions: versions.md
   - About: about.md
 validation:

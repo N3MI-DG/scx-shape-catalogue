@@ -1,5 +1,5 @@
 """Shared by every script here and by the MkDocs build: where things are, and how versions are compared."""
-import functools, json, os, re, shutil, subprocess, zipfile
+import functools, io, json, os, re, shutil, subprocess, tarfile, urllib.error, urllib.request, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -167,3 +167,14 @@ def capped(cmd):
     if can_cap():
         return ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={MEMORY_MB}M", "-p", "MemorySwapMax=0", *cmd]
     return cmd
+
+
+def release_commit(version):
+    """The scx commit a release on crates.io was made from, which the crate itself records: not every release has a tag."""
+    url = f"https://static.crates.io/crates/scx-brep/scx-brep-{version}.crate"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "shape-catalogue"}), timeout=30) as r:
+            crate = tarfile.open(fileobj=io.BytesIO(r.read()))
+        return json.load(crate.extractfile(f"scx-brep-{version}/.cargo_vcs_info.json"))["git"]["sha1"]
+    except (OSError, KeyError, tarfile.TarError):
+        return None

@@ -1,5 +1,5 @@
 """MkDocs hook: makes one page per design, and gives the page templates their data. MkDocs runs it by itself."""
-import json, os, re, sys
+import json, os, re, sys, subprocess
 from pathlib import Path
 from urllib.parse import quote
 
@@ -148,11 +148,22 @@ def load():
     S.update(progress=progress(V, D, ids), D=D, V=V, P=P, ids=ids, at={i: n for n, i in enumerate(ids)}, history=history, now=now, tested=tested, features=groups("features"), shapes=groups("shapes"))
 
 
+def origin():
+    """OWNER/REPO of the git remote, so that a preview has the same links as the site on GitHub."""
+    try:
+        url = subprocess.run(["git", "-C", str(cat.ROOT), "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        return None
+    m = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", url)
+    return m and m[1]
+
+
 def on_config(config):
-    repo = os.environ.get("GITHUB_REPOSITORY")
+    built_there = os.environ.get("GITHUB_REPOSITORY")
+    repo = built_there or origin()
     if repo and not config.repo_url:
         config.repo_url = f"https://github.com/{repo}"
-    if repo and not config.site_url:
+    if built_there and not config.site_url:
         owner, name = repo.split("/")
         config.site_url = f"https://{owner.lower()}.github.io/" + ("" if name.lower() == f"{owner.lower()}.github.io" else f"{name}/")
     config.extra["branch"] = os.environ.get("GITHUB_REF_NAME") or "main"
@@ -177,9 +188,15 @@ def on_files(files, config):
     return files
 
 
+def rate(ok, n, places=0):
+    """Share that passes, rounded down so that 100 % means all of them."""
+    k = 10 ** places
+    return f"{ok * 100 * k // n / k:.{places}f} %" if n else ""
+
+
 def on_env(env, config, files):
     env.filters.update(vname=cat.name, thousands=lambda n: f"{n:,}", when=when, number=number, day=day, q=lambda s: quote(s, safe=""), status=lambda s: cat.STATUS.get(s, s), words=lambda s: re.sub(r"(?<=[a-z])(?=[A-Z])", " ", s).capitalize())
-    env.globals.update(change=change)
+    env.globals.update(change=change, rate=rate)
     return env
 
 

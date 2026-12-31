@@ -1,0 +1,12 @@
+{% extends "main.html" %}
+{% block content %}<div class="stack"><h1>Speed</h1>
+<p>Each dot is one design, placed by the time its tested steps take{% if latest %} with {{ latest.name }}{% endif %}. The slow ones stand on the right. Every graph has the same scale, on which each line is ten times slower than the one before. Point at a dot to see its design, and click to open it.</p>
+<form id="f" class="filters" data-root="{{ '.' | url }}">
+<div><label for="by">One graph for each</label><select id="by" name="by"><option value="feature">Feature</option><option value="shape">Shape</option><option value="test">Test</option><option value="pair">Pair of surfaces that meet</option></select></div>
+<div><label for="result">Result</label><select id="result" name="result"><option value="">Any</option><option value="pass">Pass</option><option value="fail">Fail</option></select></div>
+<div><label for="order">Order</label><select id="order" name="order"><option value="">Most designs first</option><option value="typical">Slowest typical time first</option><option value="slow">Most designs over 1 s first</option></select></div>
+</form><p id="n" role="status">Loading the designs…</p>
+<div class="legend"><span><i class="c1 dot"></i>Pass</span><span><i class="c2 dot"></i>Fail, with the time until it failed</span></div></div>
+<div id="graphs"></div>
+<noscript><p>These graphs need JavaScript. The <a href="{{ 'versions/' | url }}">versions page</a> lists the slowest designs.</p></noscript>{% endblock %}
+{% block scripts %}<script src="{{ 'js/speed.js' | url }}"></script>{% endblock %}

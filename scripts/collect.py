@@ -41,8 +41,7 @@ def version(cli, scx=None):
         if not crate:
             sys.exit(f"scx {scx} is not on crates.io. For a build from source, give its commit with --scx.")
         v["scx_release"], v["scx_date"] = scx, json.loads(crate)["version"]["created_at"]
-        about = fetch(f"https://api.github.com/repos/{SCX}/commits/v{scx}")
-        v["scx_commit"] = about and json.loads(about)["sha"]
+        v["scx_commit"] = release_commit(scx)
     else:
         about = fetch(f"https://api.github.com/repos/{SCX}/commits/{scx}")
         v["scx_commit"] = json.loads(about)["sha"] if about else scx

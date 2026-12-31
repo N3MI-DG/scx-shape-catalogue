@@ -16,6 +16,7 @@ It needs git, cargo, about 30 GB of disk and 1.8 GB of memory for each compile j
 """
 import argparse, datetime, json, os, re, shutil, subprocess, sys, urllib.error, urllib.request
 from pathlib import Path
+from catalogue import release_commit
 
 SCX, APP = "tangency-labs/scx", "brett19/solidcraft"
 UNPUBLISHED = ("scx-epoch", "scx-forms-clearance")
@@ -33,13 +34,6 @@ def releases():
     return [v["num"] for v in sorted(found, key=lambda v: v["created_at"], reverse=True) if not v["yanked"]]
 
 
-def commit(version):
-    try:
-        return get(f"https://api.github.com/repos/{SCX}/commits/v{version}")["sha"]
-    except urllib.error.HTTPError:
-        sys.exit(f"{SCX} has no tag v{version}")
-
-
 def prototypes():
     """[(tag, the scx commit its notes name)], newest first."""
     out = []
@@ -51,8 +45,8 @@ def prototypes():
 
 
 def fits(version, protos):
-    sha = commit(version)
-    return next((tag for tag, c in protos if sha.startswith(c)), None)
+    sha = release_commit(version)
+    return next((tag for tag, c in protos if sha and sha.startswith(c)), None)
 
 
 def run(*cmd, cwd=None, env=None):
@@ -61,11 +55,11 @@ def run(*cmd, cwd=None, env=None):
         sys.exit("That failed: see above.")
 
 
-def checkout(folder, repo, tag):
+def checkout(folder, repo, ref):
     if not (folder / ".git").is_dir():
         folder.mkdir(parents=True, exist_ok=True)
         run("git", "init", "-q", folder)
-    run("git", "-C", folder, "fetch", "-q", "--no-tags", "--depth", "1", f"https://github.com/{repo}", f"refs/tags/{tag}")
+    run("git", "-C", folder, "fetch", "-q", "--no-tags", "--depth", "1", f"https://github.com/{repo}", ref)
     run("git", "-C", folder, "-c", "advice.detachedHead=false", "checkout", "-q", "--force", "--detach", "FETCH_HEAD")
 
 
@@ -111,11 +105,11 @@ def main():
     version = a.version or releases()[0]
     tag = a.solidcraft or fits(version, protos)
     if not tag:
-        sys.exit(f"No SolidCraft prototype was made with scx {version}. Name one to try with --solidcraft TAG.")
+        sys.exit(f"No SolidCraft prototype has been made with scx {version} yet. --check shows which releases have one. To try another anyway, name it with --solidcraft TAG.")
     print(f"scx {version} in {tag}")
     app, scx = a.work / "solidcraft", a.work / "scx"
-    checkout(app, APP, tag)
-    checkout(scx, SCX, f"v{version}")
+    checkout(app, APP, f"refs/tags/{tag}")
+    checkout(scx, SCX, release_commit(version) or f"refs/tags/v{version}")
     use_crates_io(app, scx, version)
     if subprocess.run(["cargo", "metadata", "--format-version", "1"], cwd=app, stdout=subprocess.DEVNULL).returncode:
         sys.exit("cargo could not find the crates: see above.")
