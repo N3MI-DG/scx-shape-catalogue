@@ -2,7 +2,7 @@
 "checked":"2027-01-02",
 "add":{},
 "skip":{"3033":["C0787"]},
-"source":{"0.5.0":"2026-12-30T07:34:53Z","0.7.1":"2026-12-30T22:07:43Z","0.8.0":"2026-12-30T23:13:00Z","0.10.0":"2026-12-31T12:57:52Z","0.11.0":"2027-01-01T10:05:03Z"},
+"source":{"0.5.0":"2026-12-30T07:34:53Z","0.7.1":"2026-12-30T22:07:43Z","0.8.0":"2026-12-30T23:13:00Z","0.10.0":"2026-12-31T12:57:52Z","0.11.0":"2027-01-01T10:05:03Z","0.13.0":"2027-01-01T23:10:34Z"},
 "issues":{
 "1072":{"title":"Rounds of changing radius that meet at a corner are refused in one blend, although each builds alone","state":"open","designs":["C0130","C0227"]},
 "1120":{"title":"Large blends beside arcs, leaning cylinders and boss feet are refused although they fit","state":"open","designs":["C1118","C1822"]},
